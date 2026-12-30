@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cockroach GitHub Manager</title><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0b0f14;color:#e8eef4}header{padding:20px;background:linear-gradient(135deg,#ff7a00,#b3001b)}h1{margin:0;font-size:26px}main{max-width:760px;margin:auto;padding:14px}.card{background:#151c24;border:1px solid #283442;border-radius:16px;padding:16px;margin:12px 0}input,textarea,select,button{width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1px solid #344454;background:#0d131a;color:#fff;font-size:16px}button{background:#ff7a00;border:0;font-weight:700}.ghost{background:#243140}.row{display:flex;gap:8px}.row>*{flex:1}small{color:#a9b7c4}.ok{color:#5ee38d}.err{color:#ff7b7b}pre{white-space:pre-wrap;word-break:break-word}footer{text-align:center;padding:20px;color:#a9b7c4}
+</style></head><body>
+<header><h1>🪳 Cockroach GitHub Manager</h1><p>Push code. Anywhere. Phone is enough.</p></header>
+<main>
+<section class="card"><h2>🔐 Token — tension khatam</h2>
+<p><small>Token sirf is phone/browser mein rehta hai. Sirf api.github.com ko jata hai. Kisi server par nahi. Chat mein kabhi mat bhejo.</small></p>
+<input id="token" type="password" placeholder="GitHub token paste karo" autocomplete="off">
+<div class="row"><button onclick="saveToken()">Save Token</button><button class="ghost" onclick="clearToken()">Delete Token</button></div>
+<button class="ghost" onclick="testConn()">Test Connection</button><div id="status"></div></section>
+
+<section class="card"><h2>📦 Repo</h2>
+<input id="repo" placeholder="owner/repo  (example: usmanbalouch2762/my-tool)">
+<input id="branch" value="main" placeholder="branch">
+<div class="row"><input id="newrepo" placeholder="New repo name"><select id="vis"><option value="false">Public</option><option value="true">Private</option></select></div>
+<button onclick="createRepo()">Create Repo</button></section>
+
+<section class="card"><h2>⬆️ Push ZIP / Files — One Commit</h2>
+<input id="files" type="file" multiple>
+<label><small>Folder chuno:</small></label><input id="folder" type="file" webkitdirectory directory multiple>
+<input id="zip" type="file" accept=".zip">
+<input id="msg" value="Push from Cockroach GitHub Manager" placeholder="Commit message">
+<button onclick="pushAll()">🚀 Push Karo</button><pre id="log"></pre></section>
+
+<section class="card"><h2>📁 Browse / Edit</h2>
+<input id="path" placeholder="File path, example index.html">
+<div class="row"><button class="ghost" onclick="loadFile()">Load File</button><button onclick="saveFile()">Save File</button></div>
+<textarea id="editor" rows="12" placeholder="File content yahan aayega"></textarea>
+<button class="ghost" onclick="deleteFile()">Delete File</button>
+<input id="newpath" placeholder="New name / path (rename)">
+<button class="ghost" onclick="renameFile()">Rename File</button></section>
+
+<section class="card"><h2>🔒 Encrypter</h2>
+<textarea id="plain" rows="4" placeholder="Text likho"></textarea>
+<input id="pass" type="password" placeholder="Password">
+<div class="row"><button onclick="enc()">Encrypt</button><button class="ghost" onclick="dec()">Decrypt</button></div>
+<textarea id="cipher" rows="4" placeholder="Encrypted text"></textarea></section>
+</main><footer>Developed by Usman Balouch | Cockroach Cyber<br>WhatsApp +92 305 2345381</footer>
+<script>
+const $=id=>document.getElementById(id), log=m=>{$('log').textContent+=m+"\n"};
+$('token').value=localStorage.getItem('cgm_token')||'';$('repo').value=localStorage.getItem('cgm_repo')||'';
+function saveToken(){localStorage.setItem('cgm_token',$('token').value.trim());localStorage.setItem('cgm_repo',$('repo').value.trim());$('status').innerHTML='<span class=ok>Saved sirf is device par.</span>'}
+function clearToken(){localStorage.removeItem('cgm_token');$('token').value='';$('status').textContent='Token delete ho gaya.'}
+async function api(path,opt={}){const r=await fetch('https://api.github.com'+path,{...opt,headers:{Authorization:'Bearer '+$('token').value.trim(),Accept:'application/vnd.github+json','Content-Type':'application/json',...(opt.headers||{})}});const t=await r.text();let j;try{j=JSON.parse(t)}catch{j=t}if(!r.ok)throw new Error(r.status+' '+(j.message||t));return j}
+async function testConn(){try{saveToken();const u=await api('/user');$('status').innerHTML='<span class=ok>Connected: '+u.login+'</span>'}catch(e){$('status').innerHTML='<span class=err>'+e.message+'</span>'}}
+async function createRepo(){try{const r=await api('/user/repos',{method:'POST',body:JSON.stringify({name:$('newrepo').value.trim(),private:$('vis').value==='true',auto_init:true})});$('repo').value=r.full_name;saveToken();alert('Repo ban gaya: '+r.full_name)}catch(e){alert(e.message)}}
+const b64=buf=>{let s='',b=new Uint8Array(buf);for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)};
+async function collect(){let out=[];for(const f of $('files').files)out.push({path:f.name,buf:await f.arrayBuffer()});
+for(const f of $('folder').files){let p=f.webkitRelativePath||f.name;let parts=p.split('/');if(parts.length>1)parts.shift();out.push({path:parts.join('/'),buf:await f.arrayBuffer()})}
+const z=$('zip').files[0];if(z){const zip=await JSZip.loadAsync(z);let names=Object.keys(zip.files).filter(n=>!zip.files[n].dir);
+let root=names.length&&names.every(n=>n.includes('/'))?names[0].split('/')[0]+'/':'';
+if(root&&names.every(n=>n.startsWith(root)))names=names.map(n=>n.slice(root.length));
+const orig=Object.keys(zip.files).filter(n=>!zip.files[n].dir);
+for(let i=0;i<orig.length;i++){if(orig[i].includes('__MACOSX'))continue;out.push({path:names[i],buf:await zip.files[orig[i]].async('arraybuffer')})}}return out}
+async function pushAll(){try{$('log').textContent='';saveToken();const repo=$('repo').value.trim(),br=$('branch').value.trim()||'main';
+const files=await collect();if(!files.length)throw Error('Pehle ZIP ya files chuno');log(files.length+' files mili');
+const ref=await api(`/repos/${repo}/git/ref/heads/${br}`);const commit=await api(`/repos/${repo}/git/commits/${ref.object.sha}`);
+let tree=[];for(const f of files){const blob=await api(`/repos/${repo}/git/blobs`,{method:'POST',body:JSON.stringify({content:b64(f.buf),encoding:'base64'})});tree.push({path:f.path,mode:'100644',type:'blob',sha:blob.sha});log('✓ '+f.path)}
+const nt=await api(`/repos/${repo}/git/trees`,{method:'POST',body:JSON.stringify({base_tree:commit.tree.sha,tree})});
+const nc=await api(`/repos/${repo}/git/commits`,{method:'POST',body:JSON.stringify({message:$('msg').value||'Push',tree:nt.sha,parents:[ref.object.sha]})});
+await api(`/repos/${repo}/git/refs/heads/${br}`,{method:'PATCH',body:JSON.stringify({sha:nc.sha})});
+log('✅ Push ho gaya! Commit: '+nc.sha.slice(0,7))}catch(e){log('❌ '+e.message)}}
+let curSha='';
+async function loadFile(){try{const j=await api(`/repos/${$('repo').value.trim()}/contents/${$('path').value.trim()}?ref=${$('branch').value}`);curSha=j.sha;$('editor').value=decodeURIComponent(escape(atob(j.content.replace(/\n/g,''))))}catch(e){alert(e.message)}}
+async function saveFile(){try{const body={message:'Edit '+$('path').value,content:btoa(unescape(encodeURIComponent($('editor').value))),branch:$('branch').value};if(curSha)body.sha=curSha;await api(`/repos/${$('repo').value.trim()}/contents/${$('path').value.trim()}`,{method:'PUT',body:JSON.stringify(body)});alert('Save ho gaya')}catch(e){alert(e.message)}}
+async function deleteFile(){try{if(!curSha)await loadFile();await api(`/repos/${$('repo').value.trim()}/contents/${$('path').value.trim()}`,{method:'DELETE',body:JSON.stringify({message:'Delete '+$('path').value,sha:curSha,branch:$('branch').value})});alert('Delete ho gaya')}catch(e){alert(e.message)}}
+async function renameFile(){try{await loadFile();const old=$('path').value.trim();$('path').value=$('newpath').value.trim();curSha='';await saveFile();$('path').value=old;await loadFile();await deleteFile();alert('Rename ho gaya')}catch(e){alert(e.message)}}
+async function key(salt){const km=await crypto.subtle.importKey('raw',new TextEncoder().encode($('pass').value),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:100000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function enc(){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(salt),new TextEncoder().encode($('plain').value));$('cipher').value=b64(new Uint8Array([...salt,...iv,...new Uint8Array(c)]).buffer)}
+async function dec(){try{const raw=Uint8Array.from(atob($('cipher').value.trim()),c=>c.charCodeAt(0));const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(16,28)},await key(raw.slice(0,16)),raw.slice(28));$('plain').value=new TextDecoder().decode(p)}catch(e){alert('Password ghalat hai')}}
+</script></body></html>
